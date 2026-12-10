@@ -42,7 +42,7 @@ try {
                     throw "Switch binding failed for $component (force=$force, skip=$skip)"
                 }
                 if ($component -eq 'UserProfileSeed' -and
-                    ($result.SeedRoot -ne $profilePath -or $result.FullName -ne 'Alex Morgan' -or
+                    ($result.SeedRoot -ne $profilePath -or $result.FullName -or
                      $result.CompanyName -ne 'Northwind Research' -or $result.Bound.ContainsKey('FullName'))) {
                     throw 'Profile seed lost the selected path or identity defaults.'
                 }
