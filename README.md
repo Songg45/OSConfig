@@ -342,6 +342,8 @@ The user profile seeding script adds benign files and workstation artifacts:
 
 Run the seeding step directly:
 
+For a registered local profile, seeding selects a random account display name when the field is blank or contains an option left by the old installer. It preserves the stored name on later runs. Use `-FullName 'Example Name'` to set an explicit display name or `-SkipFullName` to skip the account update. The account is identified by the profile's SID.
+
 ```powershell
 .\scripts\Seed-UserProfile.ps1
 ```

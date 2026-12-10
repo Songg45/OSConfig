@@ -2,7 +2,8 @@
 
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string]$FullName = 'Alex Morgan',
+    [ValidateNotNullOrEmpty()]
+    [string]$FullName,
     [string]$CompanyName = 'Northwind Research',
     [string]$SeedRoot = $env:USERPROFILE,
     [int]$DaysBack = 120,
@@ -486,7 +487,17 @@ function Add-ChromiumBookmarks {
     }
 }
 
+function Get-SeedProfileRecord {
+    Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\*' -ErrorAction SilentlyContinue |
+        Where-Object {
+            $profilePath = [Environment]::ExpandEnvironmentVariables($_.ProfileImagePath)
+            $profilePath.TrimEnd('\') -ieq $SeedRoot.TrimEnd('\')
+        }
+}
+
 function Set-LocalUserFullName {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([string]$RequestedName)
     if ($SkipFullName) {
         return
     }
@@ -496,10 +507,26 @@ function Set-LocalUserFullName {
         return
     }
 
-    $profileUserName = Split-Path -Path $SeedRoot -Leaf
-
-    if ($PSCmdlet.ShouldProcess($profileUserName, "Set local full name to $FullName")) {
-        & net.exe user $profileUserName /fullname:"$FullName" | Out-Host
+    $profiles = @(Get-SeedProfileRecord)
+    if ($profiles.Count -ne 1) {
+        Write-Warning "Cannot identify a unique account for profile $SeedRoot. Skipping display name."
+        return
+    }
+    $account = Get-LocalUser -SID $profiles[0].PSChildName -ErrorAction SilentlyContinue
+    if (-not $account) {
+        Write-Warning "Profile $SeedRoot has no matching local account. Skipping display name."
+        return
+    }
+    if (-not $RequestedName) {
+        if (-not [string]::IsNullOrWhiteSpace($account.FullName) -and
+            $account.FullName -notin @('-SeedRoot', '-SkipValidation', '-ForceDownload')) { return }
+        $RequestedName = Get-Random -InputObject @(
+            'Avery Lane', 'Robin Ellis', 'Casey Reed', 'Morgan Hayes',
+            'Jamie Brooks', 'Taylor Quinn', 'Riley Park', 'Jordan Wells'
+        )
+    }
+    if ($account.FullName -cne $RequestedName -and $PSCmdlet.ShouldProcess($account.Name, "Set display name to $RequestedName")) {
+        Set-LocalUser -SID $account.SID -FullName $RequestedName -ErrorAction Stop
     }
 }
 
@@ -507,12 +534,7 @@ function Set-ExplorerBaseline {
     $loadedHiveName = $null
 
     try {
-        $profile = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\*' -ErrorAction SilentlyContinue |
-            Where-Object {
-                $profilePath = [Environment]::ExpandEnvironmentVariables($_.ProfileImagePath)
-                $profilePath.TrimEnd('\') -ieq $SeedRoot.TrimEnd('\')
-            } |
-            Select-Object -First 1
+        $profile = Get-SeedProfileRecord | Select-Object -First 1
 
         if (-not $profile) {
             throw "Unable to find the profile SID for $SeedRoot."
@@ -609,7 +631,9 @@ foreach ($folder in @(
     }
 }
 
-Set-LocalUserFullName
+Set-LocalUserFullName -RequestedName $FullName
+# Keep the existing sample document author when the caller supplied no override.
+if (-not $FullName) { $FullName = 'Alex Morgan' }
 Set-ExplorerBaseline
 
 New-RtfFile -Path (Join-Path $work 'meeting-notes-q2.rtf') -Title 'Q2 Planning Notes' -Lines @(
