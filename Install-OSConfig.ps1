@@ -88,24 +88,24 @@ foreach ($componentName in $Component) {
         throw "Install script was not found for component '$componentName' at $($step.Path)."
     }
 
-    $arguments = @()
+    $arguments = @{}
 
     if ($ForceDownload) {
-        $arguments += '-ForceDownload'
+        $arguments['ForceDownload'] = $true
     }
 
     if ($SkipValidation) {
-        $arguments += '-SkipValidation'
+        $arguments['SkipValidation'] = $true
     }
 
-    if ($componentName -in @('EverydayApps', 'UserProfileSeed')) {
-        $profileParameter = if ($componentName -eq 'EverydayApps') { '-UserProfileRoot' } else { '-SeedRoot' }
-        $arguments += $profileParameter
-        $arguments += $UserProfileRoot
+    if ($componentName -eq 'EverydayApps') {
+        $arguments['UserProfileRoot'] = $UserProfileRoot
+    } elseif ($componentName -eq 'UserProfileSeed') {
+        $arguments['SeedRoot'] = $UserProfileRoot
     }
 
     try {
-        if ($PSCmdlet.ShouldProcess($componentName, "Run $($step.Path) $($arguments -join ' ')")) {
+        if ($PSCmdlet.ShouldProcess($componentName, "Run $($step.Path)")) {
             $stepStarted = Get-Date
             Write-Host "Installing $componentName..."
             Write-Host "Started: $($stepStarted.ToString('yyyy-MM-dd HH:mm:ss'))"
